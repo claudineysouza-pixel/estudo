@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataMaster — SQL & Databricks</title>
+<link href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@500;600;700&family=Cabinet+Grotesk:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#07080d; --s1:#0d0f17; --s2:#12151f; --s3:#181c28;
+  --border:#1e2235; --border2:#252a3d;
+  --acc:#4f8aff; --acc2:#ff6b6b; --acc3:#ffd93d; --acc4:#6bcb77;
+  --spark:#ff6b6b;
+  --text:#dde1f0; --t2:#7b82a0; --t3:#3a3f58;
+  --fh:'Clash Display',sans-serif;
+  --fb:'Cabinet Grotesk',sans-serif;
+  --fm:'JetBrains Mono',monospace;
+  --r:14px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--fb);font-size:14px;line-height:1.6;overflow-x:hidden}
+
+/* NOISE */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity:.4}
+
+/* SIDEBAR */
+#sidebar{
+  position:fixed;top:0;left:0;width:260px;height:100vh;
+  background:var(--s1);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;z-index:100;overflow-y:auto;
+}
+.sidebar-logo{padding:24px 20px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+.logo-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:linear-gradient(135deg,#4f8aff22,#ff6b6b11);
+  border:1px solid #4f8aff44;border-radius:10px;padding:8px 14px;
+}
+.logo-icon{font-size:20px}
+.logo-name{font-family:var(--fh);font-size:18px;font-weight:700;
+  background:linear-gradient(90deg,var(--acc),var(--acc2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo-sub{font-size:10px;color:var(--t2);letter-spacing:2px;text-transform:uppercase;margin-top:2px}
+
+/* XP BAR */
+.xp-area{padding:16px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+.xp-head{display:flex;justify-content:space-between;margin-bottom:6px}
+.xp-label{font-size:11px;color:var(--t2)}
+.xp-val{font-family:var(--fm);font-size:11px;color:var(--acc3)}
+.xp-track{height:4px;background:var(--s3);border-radius:2px;overflow:hidden}
+.xp-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:2px;transition:width .8s ease}
+.xp-badges{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+.xb{font-size:13px;opacity:.4;transition:.2s}.xb.earned{opacity:1}
+
+/* NAV */
+.nav-section{padding:10px 20px 4px;font-size:9px;font-family:var(--fm);
+  color:var(--t3);text-transform:uppercase;letter-spacing:2px}
+.nav-item{
+  display:flex;align-items:center;gap:10px;padding:9px 20px;
+  cursor:pointer;transition:all .15s;border-left:3px solid transparent;
+  color:var(--t2);font-size:13px;font-weight:500;
+}
+.nav-item:hover{background:var(--s2);color:var(--text);border-left-color:var(--border2)}
+.nav-item.active{background:linear-gradient(90deg,#4f8aff15,transparent);
+  color:var(--acc);border-left-color:var(--acc)}
+.nav-item .ni-icon{font-size:15px;flex-shrink:0}
+.nav-item .ni-lock{margin-left:auto;font-size:10px;color:var(--t3)}
+.nav-item .ni-check{margin-left:auto;font-size:11px;color:var(--acc4)}
+.nav-progress{margin-left:auto;display:flex;gap:2px}
+.np-dot{width:5px;height:5px;border-radius:50%;background:var(--t3)}
+.np-dot.done{background:var(--acc4)}
+
+/* MAIN */
+#content{margin-left:260px;min-height:100vh;position:relative;z-index:1}
+
+/* PAGES */
+.page{display:none;padding:40px 48px;max-width:1100px;animation:fadeIn .3s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* HOME */
+.home-hero{
+  background:linear-gradient(135deg,#0d1022 0%,#0a0d18 50%,#0d0a14 100%);
+  border:1px solid var(--border);border-radius:20px;
+  padding:48px;position:relative;overflow:hidden;margin-bottom:32px;
+}
+.home-hero::before{content:'';position:absolute;top:-60px;right:-60px;
+  width:280px;height:280px;border-radius:50%;
+  background:radial-gradient(circle,#4f8aff18,transparent 70%)}
+.home-hero::after{content:'';position:absolute;bottom:-40px;left:120px;
+  width:200px;height:200px;border-radius:50%;
+  background:radial-gradient(circle,#ff6b6b12,transparent 70%)}
+.hero-tag{font-family:var(--fm);font-size:10px;color:var(--acc);
+  letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;
+  display:flex;align-items:center;gap:8px}
+.hero-tag::before{content:'';width:20px;height:1px;background:var(--acc)}
+.hero-title{font-family:var(--fh);font-size:42px;font-weight:700;
+  line-height:1.1;letter-spacing:-1px;margin-bottom:14px}
+.hero-title .hl{background:linear-gradient(90deg,var(--acc),#a78bfa);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-sub{font-size:15px;color:var(--t2);max-width:500px;margin-bottom:28px;font-weight:300}
+.hero-btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn-primary{
+  padding:12px 24px;border-radius:10px;border:none;cursor:pointer;
+  background:linear-gradient(135deg,var(--acc),#7b6fff);
+  color:#fff;font-family:var(--fb);font-size:14px;font-weight:700;
+  transition:all .2s;letter-spacing:.3px;
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 24px #4f8aff40}
+.btn-secondary{
+  padding:12px 24px;border-radius:10px;cursor:pointer;
+  background:transparent;border:1px solid var(--border2);
+  color:var(--text);font-family:var(--fb);font-size:14px;font-weight:500;
+  transition:all .2s;
+}
+.btn-secondary:hover{border-color:var(--acc);color:var(--acc)}
+
+.track-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:32px}
+.track-card{
+  background:var(--s1);border:1px solid var(--border);border-radius:16px;
+  padding:24px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;
+}
+.track-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.track-card.sql::before{background:linear-gradient(90deg,var(--acc),#a78bfa)}
+.track-card.spark::before{background:linear-gradient(90deg,var(--acc2),var(--acc3))}
+.track-card.dash::before{background:linear-gradient(90deg,var(--acc4),#06d6a0)}
+.track-card:hover{border-color:var(--border2);transform:translateY(-3px);box-shadow:0 12px 32px #00000040}
+.tc-icon{font-size:28px;margin-bottom:12px}
+.tc-title{font-family:var(--fh);font-size:18px;font-weight:600;margin-bottom:6px}
+.tc-desc{font-size:12px;color:var(--t2);margin-bottom:16px;line-height:1.5}
+.tc-meta{display:flex;gap:16px}
+.tc-stat{font-family:var(--fm);font-size:10px;color:var(--t2)}
+.tc-stat strong{color:var(--text)}
+.tc-prog{margin-top:14px}
+.tc-prog-label{display:flex;justify-content:space-between;font-size:11px;color:var(--t2);margin-bottom:5px}
+.tc-prog-track{height:3px;background:var(--s3);border-radius:2px;overflow:hidden}
+.tc-prog-fill{height:100%;border-radius:2px;transition:width 1s ease}
+.track-card.sql .tc-prog-fill{background:linear-gradient(90deg,var(--acc),#a78bfa)}
+.track-card.spark .tc-prog-fill{background:linear-gradient(90deg,var(--acc2),var(--acc3))}
+.track-card.dash .tc-prog-fill{background:linear-gradient(90deg,var(--acc4),#06d6a0)}
+
+/* LESSON */
+.lesson-header{margin-bottom:28px}
+.lesson-breadcrumb{font-family:var(--fm);font-size:11px;color:var(--t2);margin-bottom:10px}
+.lesson-breadcrumb span{color:var(--acc)}
+.lesson-title{font-family:var(--fh);font-size:32px;font-weight:700;letter-spacing:-.5px;margin-bottom:8px}
+.lesson-meta{display:flex;gap:16px;align-items:center}
+.lm-badge{
+  font-family:var(--fm);font-size:10px;padding:4px 10px;border-radius:20px;
+  text-transform:uppercase;letter-spacing:1px;
+}
+.lm-basic{background:#4f8aff22;color:var(--acc)}
+.lm-inter{background:#ff6b6b22;color:var(--acc2)}
+.lm-time{font-size:11px;color:var(--t2)}
+
+.lesson-body{display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start}
+@media(max-width:900px){.lesson-body{grid-template-columns:1fr}}
+
+.lesson-content{}
+.section-block{
+  background:var(--s1);border:1px solid var(--border);border-radius:var(--r);
+  padding:24px;margin-bottom:16px;
+}
+.section-block h3{font-family:var(--fh);font-size:17px;font-weight:600;
+  margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-block p{color:var(--t2);line-height:1.7;margin-bottom:12px;font-size:13px}
+.section-block ul,.section-block ol{padding-left:20px;color:var(--t2);font-size:13px;line-height:1.8}
+.section-block li{margin-bottom:4px}
+.section-block li strong{color:var(--text)}
+
+/* CODE BLOCK */
+.code-block{
+  background:#050710;border:1px solid var(--border);border-radius:10px;
+  overflow:hidden;margin:14px 0;
+}
+.code-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 16px;background:#0a0c15;border-bottom:1px solid var(--border);
+}
+.code-lang{font-family:var(--fm);font-size:10px;color:var(--acc);
+  text-transform:uppercase;letter-spacing:1px}
+.code-copy{
+  font-family:var(--fm);font-size:10px;color:var(--t2);
+  background:none;border:none;cursor:pointer;padding:3px 8px;
+  border-radius:4px;transition:.2s;
+}
+.code-copy:hover{background:var(--border);color:var(--text)}
+.code-body{padding:16px 20px;overflow-x:auto}
+pre{font-family:var(--fm);font-size:12px;line-height:1.8;color:#c8d3f5}
+.kw{color:#82aaff} .fn{color:#89ddff} .str{color:#c3e88d}
+.cm{color:#4a5173;font-style:italic} .num{color:#f78c6c}
+.op{color:#89ddff} .tb{color:#ffcb6b}
+
+/* CALLOUT */
+.callout{
+  display:flex;gap:12px;padding:14px 16px;border-radius:10px;
+  margin:14px 0;font-size:13px;line-height:1.6;
+}
+.callout.tip{background:#4f8aff12;border-left:3px solid var(--acc)}
+.callout.warn{background:#ffd93d12;border-left:3px solid var(--acc3)}
+.callout.info{background:#6bcb7712;border-left:3px solid var(--acc4)}
+.callout.danger{background:#ff6b6b12;border-left:3px solid var(--acc2)}
+.callout-icon{font-size:16px;flex-shrink:0;margin-top:1px}
+.callout-text{color:var(--t2)}
+.callout-text strong{color:var(--text)}
+
+/* TABLE */
+.data-table{width:100%;border-collapse:collapse;font-size:12px;margin:14px 0}
+.data-table th{
+  background:var(--s3);padding:8px 12px;text-align:left;
+  font-family:var(--fm);font-size:10px;color:var(--t2);
+  text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border);
+}
+.data-table td{
+  padding:8px 12px;border-bottom:1px solid var(--border);color:var(--t2);
+}
+.data-table tr:last-child td{border-bottom:none}
+.data-table td strong{color:var(--text)}
+.data-table tr:hover td{background:var(--s2)}
+
+/* SIDEBAR LESSON */
+.lesson-sidebar{}
+.ls-card{
+  background:var(--s1);border:1px solid var(--border);border-radius:var(--r);
+  padding:20px;margin-bottom:14px;position:sticky;top:24px;
+}
+.ls-title{font-family:var(--fm);font-size:10px;color:var(--t2);
+  text-transform:uppercase;letter-spacing:1px;margin-bottom:14px}
+.ls-item{
+  display:flex;align-items:center;gap:10px;padding:8px 10px;
+  border-radius:8px;cursor:pointer;transition:.15s;margin-bottom:4px;
+  font-size:12px;color:var(--t2);
+}
+.ls-item:hover{background:var(--s2);color:var(--text)}
+.ls-item.current{background:var(--acc)18;color:var(--acc)}
+.ls-item.done{color:var(--acc4)}
+.ls-item .ls-num{font-family:var(--fm);font-size:10px;color:var(--t3);width:18px;flex-shrink:0}
+.ls-item.done .ls-num{color:var(--acc4)}
+
+/* QUIZ */
+.quiz-wrap{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:28px}
+.quiz-header{margin-bottom:24px}
+.quiz-title{font-family:var(--fh);font-size:22px;font-weight:600;margin-bottom:6px}
+.quiz-sub{font-size:12px;color:var(--t2)}
+.quiz-progress{display:flex;gap:6px;margin-top:16px}
+.qp-dot{
+  height:4px;flex:1;border-radius:2px;background:var(--s3);transition:.3s;
+}
+.qp-dot.done{background:var(--acc4)}
+.qp-dot.current{background:var(--acc)}
+
+.question-block{display:none}
+.question-block.active{display:block;animation:fadeIn .3s ease}
+.q-num{font-family:var(--fm);font-size:10px;color:var(--t2);
+  text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
+.q-text{font-size:16px;font-weight:500;color:var(--text);margin-bottom:20px;line-height:1.5}
+.q-code{margin-bottom:20px}
+.options{display:flex;flex-direction:column;gap:8px;margin-bottom:24px}
+.option{
+  display:flex;align-items:flex-start;gap:12px;padding:14px 16px;
+  border-radius:10px;border:1px solid var(--border);cursor:pointer;
+  transition:all .15s;background:var(--s2);
+}
+.option:hover{border-color:var(--border2);background:var(--s3)}
+.option.selected{border-color:var(--acc);background:#4f8aff12}
+.option.correct{border-color:var(--acc4);background:#6bcb7715}
+.option.wrong{border-color:var(--acc2);background:#ff6b6b12}
+.opt-letter{
+  width:26px;height:26px;border-radius:6px;border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--fm);font-size:11px;flex-shrink:0;background:var(--s3);
+  color:var(--t2);transition:.15s;
+}
+.option.selected .opt-letter{background:var(--acc);border-color:var(--acc);color:#fff}
+.option.correct .opt-letter{background:var(--acc4);border-color:var(--acc4);color:#000}
+.option.wrong .opt-letter{background:var(--acc2);border-color:var(--acc2);color:#fff}
+.opt-text{font-size:13px;color:var(--t2);line-height:1.5;padding-top:3px}
+.option.selected .opt-text,.option.correct .opt-text{color:var(--text)}
+
+.q-feedback{
+  display:none;padding:14px 16px;border-radius:10px;margin-bottom:16px;
+  font-size:13px;line-height:1.5;
+}
+.q-feedback.show{display:flex;gap:10px;align-items:flex-start}
+.q-feedback.ok{background:#6bcb7715;border-left:3px solid var(--acc4);color:var(--acc4)}
+.q-feedback.bad{background:#ff6b6b12;border-left:3px solid var(--acc2);color:var(--acc2)}
+.q-feedback .fb-detail{color:var(--t2);font-size:12px;margin-top:4px}
+
+.quiz-nav{display:flex;gap:10px;justify-content:space-between;align-items:center}
+.btn-quiz{
+  padding:10px 20px;border-radius:8px;cursor:pointer;font-family:var(--fb);
+  font-size:13px;font-weight:600;transition:all .2s;border:none;
+}
+.btn-confirm{background:var(--acc);color:#fff}
+.btn-confirm:hover{background:#6ba3ff}
+.btn-confirm:disabled{opacity:.4;cursor:not-allowed}
+.btn-next{background:var(--s3);color:var(--text);border:1px solid var(--border)}
+.btn-next:hover{border-color:var(--acc);color:var(--acc)}
+
+/* RESULT */
+.quiz-result{display:none;text-align:center;padding:32px 20px}
+.result-emoji{font-size:56px;margin-bottom:16px}
+.result-title{font-family:var(--fh);font-size:28px;font-weight:700;margin-bottom:8px}
+.result-sub{font-size:14px;color:var(--t2);margin-bottom:24px}
+.result-score{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--fm);font-size:36px;font-weight:500;
+  padding:20px 40px;border-radius:16px;
+  background:var(--s2);border:1px solid var(--border);margin-bottom:24px;
+}
+.rs-num{color:var(--acc4)} .rs-sep{color:var(--t3)} .rs-tot{color:var(--t2)}
+.result-xp{
+  font-family:var(--fm);font-size:13px;color:var(--acc3);
+  background:#ffd93d15;border:1px solid #ffd93d30;
+  display:inline-block;padding:8px 20px;border-radius:20px;margin-bottom:24px;
+}
+
+/* SCROLL */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-badge">
+      <span class="logo-icon">⚡</span>
+      <div>
+        <div class="logo-name">DataMaster</div>
+        <div class="logo-sub">SQL & Databricks</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="xp-area">
+    <div class="xp-head">
+      <span class="xp-label">Nível 1 — Aprendiz de Dados</span>
+      <span class="xp-val" id="xp-display">0 XP</span>
+    </div>
+    <div class="xp-track"><div class="xp-fill" id="xp-bar" style="width:0%"></div></div>
+    <div class="xp-badges">
+      <span class="xb" id="b1" title="Primeira aula">🎯</span>
+      <span class="xb" id="b2" title="Primeiro quiz">🧠</span>
+      <span class="xb" id="b3" title="SQL Básico completo">🏆</span>
+      <span class="xb" id="b4" title="Databricks iniciado">🔥</span>
+      <span class="xb" id="b5" title="Mestre dos Dados">💎</span>
+    </div>
+  </div>
+
+  <div class="nav-section">Início</div>
+  <div class="nav-item active" onclick="showPage('home')">
+    <span class="ni-icon">🏠</span> Dashboard
+  </div>
+
+  <div class="nav-section">SQL — Básico</div>
+  <div class="nav-item" onclick="showLesson('sql1')">
+    <span class="ni-icon">📖</span> O que é SQL?
+    <span class="ni-check" id="done-sql1" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('sql2')">
+    <span class="ni-icon">🔍</span> SELECT e FROM
+    <span class="ni-check" id="done-sql2" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('sql3')">
+    <span class="ni-icon">🎯</span> WHERE e Filtros
+    <span class="ni-check" id="done-sql3" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('sql4')">
+    <span class="ni-icon">📊</span> ORDER BY e LIMIT
+    <span class="ni-check" id="done-sql4" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('sql5')">
+    <span class="ni-icon">🔢</span> Funções de Agregação
+    <span class="ni-check" id="done-sql5" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('sql6')">
+    <span class="ni-icon">📦</span> GROUP BY e HAVING
+    <span class="ni-check" id="done-sql6" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showQuiz('quiz-sql-basico')">
+    <span class="ni-icon">🧠</span> Quiz — SQL Básico
+    <span class="ni-check" id="done-quiz-sql-basico" style="display:none">✓</span>
+  </div>
+
+  <div class="nav-section">SQL — Intermediário</div>
+  <div class="nav-item" onclick="showLesson('sql7')">
+    <span class="ni-icon">🔗</span> JOINs
+    <span class="ni-check" id="done-sql7" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('sql8')">
+    <span class="ni-icon">🪆</span> Subqueries
+    <span class="ni-check" id="done-sql8" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('sql9')">
+    <span class="ni-icon">🪟</span> Window Functions
+    <span class="ni-check" id="done-sql9" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('sql10')">
+    <span class="ni-icon">🏗️</span> CTEs (WITH)
+    <span class="ni-check" id="done-sql10" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showQuiz('quiz-sql-inter')">
+    <span class="ni-icon">🧠</span> Quiz — SQL Intermediário
+    <span class="ni-check" id="done-quiz-sql-inter" style="display:none">✓</span>
+  </div>
+
+  <div class="nav-section">Databricks</div>
+  <div class="nav-item" onclick="showLesson('db1')">
+    <span class="ni-icon">🧱</span> O que é Databricks?
+    <span class="ni-check" id="done-db1" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('db2')">
+    <span class="ni-icon">📓</span> Notebooks e Clusters
+    <span class="ni-check" id="done-db2" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('db3')">
+    <span class="ni-icon">🗃️</span> Delta Lake e Tabelas
+    <span class="ni-check" id="done-db3" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('db4')">
+    <span class="ni-icon">🔎</span> SQL no Databricks
+    <span class="ni-check" id="done-db4" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showLesson('db5')">
+    <span class="ni-icon">📋</span> Relatórios e Exports
+    <span class="ni-check" id="done-db5" style="display:none">✓</span>
+  </div>
+  <div class="nav-item" onclick="showQuiz('quiz-databricks')">
+    <span class="ni-icon">🧠</span> Quiz — Databricks
+    <span class="ni-check" id="done-quiz-databricks" style="display:none">✓</span>
+  </div>
+
+  <div style="padding:16px 20px;margin-top:auto;border-top:1px solid var(--border)">
+    <div style="font-family:var(--fm);font-size:10px;color:var(--t3)">
+      Lições concluídas: <span id="lessons-done" style="color:var(--acc4)">0</span> / 17
+    </div>
+  </div>
+</aside>
+
+<!-- CONTENT -->
+<div id="content">
+
+<!-- ═══════════════ HOME ═══════════════ -->
+<div class="page active" id="page-home">
+  <div class="home-hero">
+    <div class="hero-tag">Sua jornada começa aqui</div>
+    <div class="hero-title">Domine <span class="hl">SQL & Databricks</span><br>do zero ao avançado</div>
+    <div class="hero-sub">Aprenda a extrair, transformar e visualizar dados com as ferramentas mais usadas no mercado. Conteúdo prático, do básico ao intermediário.</div>
+    <div class="hero-btns">
+      <button class="btn-primary" onclick="showLesson('sql1')">▶ Começar agora</button>
+      <button class="btn-secondary" onclick="showPage('roadmap')">Ver roteiro completo</button>
+    </div>
+  </div>
+
+  <div style="font-family:var(--fm);font-size:10px;color:var(--t2);text-transform:uppercase;letter-spacing:2px;margin-bottom:14px;">Trilhas de aprendizado</div>
+  <div class="track-grid">
+    <div class="track-card sql" onclick="showLesson('sql1')">
+      <div class="tc-icon">🗄️</div>
+      <div class="tc-title">SQL Completo</div>
+      <div class="tc-desc">Do SELECT básico até Window Functions e CTEs. Aprenda a consultar e manipular qualquer banco de dados.</div>
+      <div class="tc-meta">
+        <span class="tc-stat"><strong>10</strong> lições</span>
+        <span class="tc-stat"><strong>2</strong> quizzes</span>
+        <span class="tc-stat"><strong>~3h</strong></span>
+      </div>
+      <div class="tc-prog">
+        <div class="tc-prog-label"><span>Progresso</span><span id="prog-sql">0%</span></div>
+        <div class="tc-prog-track"><div class="tc-prog-fill" id="bar-sql" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="track-card spark" onclick="showLesson('db1')">
+      <div class="tc-icon">🔥</div>
+      <div class="tc-title">Databricks</div>
+      <div class="tc-desc">Entenda o ecossistema Databricks, Delta Lake, notebooks e como rodar SQL em escala com Apache Spark.</div>
+      <div class="tc-meta">
+        <span class="tc-stat"><strong>5</strong> lições</span>
+        <span class="tc-stat"><strong>1</strong> quiz</span>
+        <span class="tc-stat"><strong>~2h</strong></span>
+      </div>
+      <div class="tc-prog">
+        <div class="tc-prog-label"><span>Progresso</span><span id="prog-db">0%</span></div>
+        <div class="tc-prog-track"><div class="tc-prog-fill" id="bar-db" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="track-card dash" onclick="showLesson('db5')">
+      <div class="tc-icon">📊</div>
+      <div class="tc-title">Relatórios & Dashboards</div>
+      <div class="tc-desc">Gere relatórios a partir de queries SQL, exporte dados e crie visualizações diretamente no Databricks.</div>
+      <div class="tc-meta">
+        <span class="tc-stat"><strong>3</strong> lições</span>
+        <span class="tc-stat"><strong>1</strong> quiz</span>
+        <span class="tc-stat"><strong>~1h</strong></span>
+      </div>
+      <div class="tc-prog">
+        <div class="tc-prog-label"><span>Progresso</span><span id="prog-dash">0%</span></div>
+        <div class="tc-prog-track"><div class="tc-prog-fill" id="bar-dash" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: O QUE É SQL ═══════════════ -->
+<div class="page" id="page-sql1">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Básico › <span>Lição 1</span></div>
+    <div class="lesson-title">O que é SQL?</div>
+    <div class="lesson-meta">
+      <span class="lm-badge lm-basic">Básico</span>
+      <span class="lm-time">⏱ ~15 min</span>
+    </div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🗄️ Definição</h3>
+        <p><strong>SQL</strong> (Structured Query Language — Linguagem de Consulta Estruturada) é a linguagem padrão para trabalhar com bancos de dados relacionais. Com ela você consegue:</p>
+        <ul>
+          <li><strong>Consultar dados</strong> — buscar informações de tabelas</li>
+          <li><strong>Filtrar e ordenar</strong> — encontrar exatamente o que precisa</li>
+          <li><strong>Agregar</strong> — somar, contar, calcular médias</li>
+          <li><strong>Relacionar tabelas</strong> — cruzar informações de diferentes fontes</li>
+          <li><strong>Criar relatórios</strong> — gerar visões analíticas dos dados</li>
+        </ul>
+      </div>
+
+      <div class="section-block">
+        <h3>🏗️ Como funciona um banco de dados?</h3>
+        <p>Imagine um banco de dados como um conjunto de planilhas interligadas. Cada <strong>tabela</strong> tem colunas (campos) e linhas (registros).</p>
+        <table class="data-table">
+          <tr><th>id_parceiro</th><th>nome</th><th>gerente</th><th>status</th><th>tpv</th></tr>
+          <tr><td>1</td><td><strong>Tech Soluções</strong></td><td>Ana R.</td><td>Em Andamento</td><td>890000</td></tr>
+          <tr><td>2</td><td><strong>Fast Pay</strong></td><td>Carlos M.</td><td>Travado</td><td>0</td></tr>
+          <tr><td>3</td><td><strong>Nexus Fin.</strong></td><td>Bea L.</td><td>Concluído</td><td>510000</td></tr>
+        </table>
+        <div class="callout tip"><span class="callout-icon">💡</span><div class="callout-text"><strong>Dica:</strong> Pense nas tabelas exatamente como as abas da sua planilha de onboarding. SQL é a forma de "consultar" essas abas com superpoderes.</div></div>
+      </div>
+
+      <div class="section-block">
+        <h3>📝 Estrutura básica de um comando SQL</h3>
+        <p>Todo comando SQL segue uma estrutura lógica. O mais comum é o <strong>SELECT</strong>:</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Estrutura básica</span>
+<span class="kw">SELECT</span>  coluna1, coluna2    <span class="cm">-- O QUE você quer ver</span>
+<span class="kw">FROM</span>    nome_da_tabela     <span class="cm">-- DE ONDE vem os dados</span>
+<span class="kw">WHERE</span>   condicao           <span class="cm">-- FILTRO (opcional)</span>
+<span class="kw">ORDER BY</span> coluna            <span class="cm">-- ORDENAÇÃO (opcional)</span>
+<span class="kw">LIMIT</span>   10;               <span class="cm">-- LIMITE de linhas (opcional)</span></pre></div>
+        </div>
+        <div class="callout info"><span class="callout-icon">✅</span><div class="callout-text">SQL <strong>não diferencia maiúsculas de minúsculas</strong> nos comandos. <code>SELECT</code>, <code>select</code> e <code>Select</code> funcionam igual. Mas por convenção, escrevemos os comandos em MAIÚSCULO para ficar mais legível.</div></div>
+      </div>
+
+      <div class="section-block">
+        <h3>🌍 Onde o SQL é usado?</h3>
+        <ul>
+          <li><strong>MySQL, PostgreSQL, SQL Server</strong> — bancos relacionais clássicos</li>
+          <li><strong>Google BigQuery</strong> — análise de dados em nuvem</li>
+          <li><strong>Databricks (Spark SQL)</strong> — processamento em escala</li>
+          <li><strong>Redshift, Snowflake</strong> — data warehouses modernos</li>
+          <li><strong>Power BI, Looker</strong> — dentro das ferramentas de BI</li>
+        </ul>
+        <div class="callout warn"><span class="callout-icon">⚠️</span><div class="callout-text"><strong>Boa notícia:</strong> Aprender SQL uma vez serve para praticamente todos esses sistemas. A sintaxe tem pequenas variações, mas o núcleo é o mesmo.</div></div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql1','sql2')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar">
+      <div class="ls-card">
+        <div class="ls-title">Nesta trilha</div>
+        <div class="ls-item current" onclick="showLesson('sql1')"><span class="ls-num">01</span>O que é SQL?</div>
+        <div class="ls-item" onclick="showLesson('sql2')"><span class="ls-num">02</span>SELECT e FROM</div>
+        <div class="ls-item" onclick="showLesson('sql3')"><span class="ls-num">03</span>WHERE e Filtros</div>
+        <div class="ls-item" onclick="showLesson('sql4')"><span class="ls-num">04</span>ORDER BY e LIMIT</div>
+        <div class="ls-item" onclick="showLesson('sql5')"><span class="ls-num">05</span>Agregações</div>
+        <div class="ls-item" onclick="showLesson('sql6')"><span class="ls-num">06</span>GROUP BY</div>
+        <div class="ls-item" onclick="showQuiz('quiz-sql-basico')"><span class="ls-num">🧠</span>Quiz SQL Básico</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: SELECT e FROM ═══════════════ -->
+<div class="page" id="page-sql2">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Básico › <span>Lição 2</span></div>
+    <div class="lesson-title">SELECT e FROM</div>
+    <div class="lesson-meta"><span class="lm-badge lm-basic">Básico</span><span class="lm-time">⏱ ~20 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🔍 SELECT — Escolhendo colunas</h3>
+        <p>O <code>SELECT</code> define <strong>quais colunas</strong> você quer ver no resultado. É sempre o primeiro comando de uma query.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Selecionar colunas específicas</span>
+<span class="kw">SELECT</span> nome, status, tpv
+<span class="kw">FROM</span> parceiros;
+
+<span class="cm">-- Selecionar TODAS as colunas</span>
+<span class="kw">SELECT</span> <span class="op">*</span>
+<span class="kw">FROM</span> parceiros;
+
+<span class="cm">-- Renomear coluna com AS (alias)</span>
+<span class="kw">SELECT</span>
+  nome          <span class="kw">AS</span> <span class="str">"Nome do Parceiro"</span>,
+  tpv           <span class="kw">AS</span> <span class="str">"Volume Transacionado"</span>,
+  gerente       <span class="kw">AS</span> <span class="str">"Responsável"</span>
+<span class="kw">FROM</span> parceiros;</pre></div>
+        </div>
+        <div class="callout tip"><span class="callout-icon">💡</span><div class="callout-text"><strong>Evite SELECT *</strong> em produção. Sempre que possível, liste as colunas que precisa — a query fica mais rápida e clara.</div></div>
+      </div>
+
+      <div class="section-block">
+        <h3>📐 Expressões no SELECT</h3>
+        <p>Você pode fazer <strong>cálculos direto no SELECT</strong>, sem precisar criar novas colunas na tabela:</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="kw">SELECT</span>
+  nome,
+  tpv,
+  tpv <span class="op">*</span> <span class="num">0.10</span>  <span class="kw">AS</span> comissao_10pct,
+  dias_desde_inicio,
+  <span class="num">90</span> <span class="op">-</span> dias_desde_inicio  <span class="kw">AS</span> dias_restantes
+<span class="kw">FROM</span> parceiros;</pre></div>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <h3>🔤 SELECT com texto e DISTINCT</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Valor fixo de texto em todas as linhas</span>
+<span class="kw">SELECT</span>
+  nome,
+  status,
+  <span class="str">'Brasil'</span> <span class="kw">AS</span> pais
+<span class="kw">FROM</span> parceiros;
+
+<span class="cm">-- DISTINCT: remove duplicatas</span>
+<span class="cm">-- (quais são os status únicos?)</span>
+<span class="kw">SELECT DISTINCT</span> status
+<span class="kw">FROM</span> parceiros;
+
+<span class="cm">-- Resultado: Em Andamento, Travado, Concluído</span></pre></div>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <h3>✏️ Exercício prático</h3>
+        <p>Usando a tabela <strong>parceiros</strong> do seu onboarding, escreva uma query que mostre: o nome do parceiro, o gerente, e calcule quantos dias restam para os 90 dias.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">Sua resposta</span></div>
+          <div class="code-body"><pre><span class="cm">-- Complete aqui:</span>
+<span class="kw">SELECT</span>
+  nome,
+  gerente,
+  <span class="op">___</span> <span class="op">-</span> dias_desde_inicio <span class="kw">AS</span> dias_restantes
+<span class="kw">FROM</span> parceiros;
+
+<span class="cm">-- Resposta: substitua ___ por 90</span></pre></div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql2','sql3')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar">
+      <div class="ls-card">
+        <div class="ls-title">Nesta trilha</div>
+        <div class="ls-item done" onclick="showLesson('sql1')"><span class="ls-num">✓</span>O que é SQL?</div>
+        <div class="ls-item current" onclick="showLesson('sql2')"><span class="ls-num">02</span>SELECT e FROM</div>
+        <div class="ls-item" onclick="showLesson('sql3')"><span class="ls-num">03</span>WHERE e Filtros</div>
+        <div class="ls-item" onclick="showLesson('sql4')"><span class="ls-num">04</span>ORDER BY e LIMIT</div>
+        <div class="ls-item" onclick="showLesson('sql5')"><span class="ls-num">05</span>Agregações</div>
+        <div class="ls-item" onclick="showLesson('sql6')"><span class="ls-num">06</span>GROUP BY</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: WHERE ═══════════════ -->
+<div class="page" id="page-sql3">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Básico › <span>Lição 3</span></div>
+    <div class="lesson-title">WHERE e Filtros</div>
+    <div class="lesson-meta"><span class="lm-badge lm-basic">Básico</span><span class="lm-time">⏱ ~20 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🎯 Filtrando com WHERE</h3>
+        <p>O <code>WHERE</code> filtra as linhas. Funciona como o filtro da planilha, mas muito mais poderoso.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Apenas parceiros travados</span>
+<span class="kw">SELECT</span> <span class="op">*</span> <span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> status <span class="op">=</span> <span class="str">'Travado'</span>;
+
+<span class="cm">-- TPV acima de 500.000</span>
+<span class="kw">SELECT</span> nome, tpv <span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> tpv <span class="op">></span> <span class="num">500000</span>;
+
+<span class="cm">-- Parados há mais de 7 dias</span>
+<span class="kw">SELECT</span> nome, dias_parado <span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> dias_parado <span class="op">>=</span> <span class="num">7</span>;</pre></div>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <h3>⚙️ Operadores de comparação</h3>
+        <table class="data-table">
+          <tr><th>Operador</th><th>Significado</th><th>Exemplo</th></tr>
+          <tr><td><strong>=</strong></td><td>Igual</td><td><code>status = 'Travado'</code></td></tr>
+          <tr><td><strong>!=</strong> ou <strong>&lt;&gt;</strong></td><td>Diferente</td><td><code>status != 'Concluído'</code></td></tr>
+          <tr><td><strong>&gt;</strong></td><td>Maior que</td><td><code>tpv &gt; 100000</code></td></tr>
+          <tr><td><strong>&gt;=</strong></td><td>Maior ou igual</td><td><code>dias_parado &gt;= 7</code></td></tr>
+          <tr><td><strong>BETWEEN</strong></td><td>Entre dois valores</td><td><code>tpv BETWEEN 100000 AND 500000</code></td></tr>
+          <tr><td><strong>IN</strong></td><td>Está na lista</td><td><code>status IN ('Travado','Em Andamento')</code></td></tr>
+          <tr><td><strong>LIKE</strong></td><td>Padrão de texto</td><td><code>nome LIKE '%Pay%'</code></td></tr>
+          <tr><td><strong>IS NULL</strong></td><td>É nulo/vazio</td><td><code>data_venda IS NULL</code></td></tr>
+        </table>
+      </div>
+
+      <div class="section-block">
+        <h3>🔀 AND, OR e NOT</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- AND: ambas as condições verdadeiras</span>
+<span class="kw">SELECT</span> nome, status, gerente
+<span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> status <span class="op">=</span> <span class="str">'Travado'</span>
+  <span class="kw">AND</span> gerente <span class="op">=</span> <span class="str">'Ana R.'</span>;
+
+<span class="cm">-- OR: pelo menos uma condição verdadeira</span>
+<span class="kw">SELECT</span> nome, dias_restantes
+<span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> dias_restantes <span class="op">&lt;</span> <span class="num">15</span>
+   <span class="kw">OR</span> dias_parado <span class="op">></span> <span class="num">7</span>;
+
+<span class="cm">-- LIKE com % (curinga)</span>
+<span class="kw">SELECT</span> nome <span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> nome <span class="kw">LIKE</span> <span class="str">'%Digital%'</span>;
+<span class="cm">-- Retorna: Prime Digital, Digital Store...</span>
+
+<span class="cm">-- IS NULL: sem data de venda</span>
+<span class="kw">SELECT</span> nome <span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> data_primeira_venda <span class="kw">IS NULL</span>;</pre></div>
+        </div>
+        <div class="callout warn"><span class="callout-icon">⚠️</span><div class="callout-text"><strong>Cuidado com NULL:</strong> use sempre <code>IS NULL</code> ou <code>IS NOT NULL</code>. Nunca <code>= NULL</code> — isso nunca funciona em SQL.</div></div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql3','sql4')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">Nesta trilha</div>
+      <div class="ls-item" onclick="showLesson('sql1')"><span class="ls-num">01</span>O que é SQL?</div>
+      <div class="ls-item" onclick="showLesson('sql2')"><span class="ls-num">02</span>SELECT e FROM</div>
+      <div class="ls-item current" onclick="showLesson('sql3')"><span class="ls-num">03</span>WHERE e Filtros</div>
+      <div class="ls-item" onclick="showLesson('sql4')"><span class="ls-num">04</span>ORDER BY e LIMIT</div>
+      <div class="ls-item" onclick="showLesson('sql5')"><span class="ls-num">05</span>Agregações</div>
+      <div class="ls-item" onclick="showLesson('sql6')"><span class="ls-num">06</span>GROUP BY</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: ORDER BY ═══════════════ -->
+<div class="page" id="page-sql4">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Básico › <span>Lição 4</span></div>
+    <div class="lesson-title">ORDER BY e LIMIT</div>
+    <div class="lesson-meta"><span class="lm-badge lm-basic">Básico</span><span class="lm-time">⏱ ~15 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>📊 Ordenando resultados</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Ordem crescente (padrão)</span>
+<span class="kw">SELECT</span> nome, tpv
+<span class="kw">FROM</span> parceiros
+<span class="kw">ORDER BY</span> tpv <span class="kw">ASC</span>;
+
+<span class="cm">-- Ordem decrescente (maior TPV primeiro)</span>
+<span class="kw">SELECT</span> nome, tpv
+<span class="kw">FROM</span> parceiros
+<span class="kw">ORDER BY</span> tpv <span class="kw">DESC</span>;
+
+<span class="cm">-- Ordenar por múltiplas colunas</span>
+<span class="kw">SELECT</span> gerente, nome, status
+<span class="kw">FROM</span> parceiros
+<span class="kw">ORDER BY</span> gerente <span class="kw">ASC</span>, nome <span class="kw">ASC</span>;
+
+<span class="cm">-- TOP 5 parceiros por TPV</span>
+<span class="kw">SELECT</span> nome, tpv
+<span class="kw">FROM</span> parceiros
+<span class="kw">ORDER BY</span> tpv <span class="kw">DESC</span>
+<span class="kw">LIMIT</span> <span class="num">5</span>;</pre></div>
+        </div>
+      </div>
+      <div class="section-block">
+        <h3>🎯 Caso real: Relatório de risco</h3>
+        <p>Gere um relatório dos parceiros mais críticos para o gerente.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Relatório de Risco</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="kw">SELECT</span>
+  nome          <span class="kw">AS</span> <span class="str">"Parceiro"</span>,
+  gerente       <span class="kw">AS</span> <span class="str">"Gerente"</span>,
+  status        <span class="kw">AS</span> <span class="str">"Status"</span>,
+  dias_parado   <span class="kw">AS</span> <span class="str">"Dias Parado"</span>,
+  dias_restantes <span class="kw">AS</span> <span class="str">"Dias p/ 90d"</span>
+<span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> dias_parado <span class="op">>=</span> <span class="num">3</span>
+   <span class="kw">OR</span> dias_restantes <span class="op">&lt;</span> <span class="num">20</span>
+<span class="kw">ORDER BY</span> dias_restantes <span class="kw">ASC</span>, dias_parado <span class="kw">DESC</span>
+<span class="kw">LIMIT</span> <span class="num">10</span>;</pre></div>
+        </div>
+        <div class="callout info"><span class="callout-icon">🎯</span><div class="callout-text">Esta query é exatamente o que alimenta a <strong>tabela de riscos</strong> do seu dashboard de onboarding!</div></div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql4','sql5')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">Nesta trilha</div>
+      <div class="ls-item" onclick="showLesson('sql1')"><span class="ls-num">01</span>O que é SQL?</div>
+      <div class="ls-item" onclick="showLesson('sql2')"><span class="ls-num">02</span>SELECT e FROM</div>
+      <div class="ls-item" onclick="showLesson('sql3')"><span class="ls-num">03</span>WHERE e Filtros</div>
+      <div class="ls-item current"><span class="ls-num">04</span>ORDER BY e LIMIT</div>
+      <div class="ls-item" onclick="showLesson('sql5')"><span class="ls-num">05</span>Agregações</div>
+      <div class="ls-item" onclick="showLesson('sql6')"><span class="ls-num">06</span>GROUP BY</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: AGREGAÇÕES ═══════════════ -->
+<div class="page" id="page-sql5">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Básico › <span>Lição 5</span></div>
+    <div class="lesson-title">Funções de Agregação</div>
+    <div class="lesson-meta"><span class="lm-badge lm-basic">Básico</span><span class="lm-time">⏱ ~20 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🔢 As 5 funções essenciais</h3>
+        <table class="data-table">
+          <tr><th>Função</th><th>O que faz</th><th>Exemplo</th></tr>
+          <tr><td><strong>COUNT()</strong></td><td>Conta registros</td><td><code>COUNT(*)</code> → total de linhas</td></tr>
+          <tr><td><strong>SUM()</strong></td><td>Soma valores</td><td><code>SUM(tpv)</code> → TPV total</td></tr>
+          <tr><td><strong>AVG()</strong></td><td>Média</td><td><code>AVG(dias_ativacao)</code></td></tr>
+          <tr><td><strong>MAX()</strong></td><td>Maior valor</td><td><code>MAX(tpv)</code></td></tr>
+          <tr><td><strong>MIN()</strong></td><td>Menor valor</td><td><code>MIN(dias_ativacao)</code></td></tr>
+        </table>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- KPIs do seu dashboard em SQL!</span>
+<span class="kw">SELECT</span>
+  <span class="fn">COUNT</span>(<span class="op">*</span>)                           <span class="kw">AS</span> total_parceiros,
+  <span class="fn">COUNT</span>(<span class="kw">CASE WHEN</span> status <span class="op">=</span> <span class="str">'Travado'</span>
+             <span class="kw">THEN</span> <span class="num">1</span> <span class="kw">END</span>)            <span class="kw">AS</span> travados,
+  <span class="fn">COUNT</span>(<span class="kw">CASE WHEN</span> ja_vendeu <span class="op">=</span> <span class="str">'Sim'</span>
+             <span class="kw">THEN</span> <span class="num">1</span> <span class="kw">END</span>)            <span class="kw">AS</span> ativados,
+  <span class="fn">SUM</span>(tpv)                             <span class="kw">AS</span> tpv_total,
+  <span class="fn">AVG</span>(tempo_ativacao)                  <span class="kw">AS</span> media_ativacao,
+  <span class="fn">MAX</span>(tpv)                             <span class="kw">AS</span> maior_tpv
+<span class="kw">FROM</span> parceiros;</pre></div>
+        </div>
+      </div>
+      <div class="section-block">
+        <h3>🧮 COUNT: variações importantes</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- COUNT(*): conta TODAS as linhas</span>
+<span class="kw">SELECT</span> <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="kw">FROM</span> parceiros;
+
+<span class="cm">-- COUNT(coluna): ignora NULLs</span>
+<span class="kw">SELECT</span> <span class="fn">COUNT</span>(data_primeira_venda) <span class="kw">FROM</span> parceiros;
+<span class="cm">-- Retorna: apenas quem já tem data (já vendeu)</span>
+
+<span class="cm">-- COUNT DISTINCT: valores únicos</span>
+<span class="kw">SELECT</span> <span class="fn">COUNT</span>(<span class="kw">DISTINCT</span> gerente) <span class="kw">FROM</span> parceiros;
+<span class="cm">-- Retorna: quantos gerentes diferentes existem</span></pre></div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql5','sql6')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">Nesta trilha</div>
+      <div class="ls-item" onclick="showLesson('sql1')"><span class="ls-num">01</span>O que é SQL?</div>
+      <div class="ls-item" onclick="showLesson('sql2')"><span class="ls-num">02</span>SELECT e FROM</div>
+      <div class="ls-item" onclick="showLesson('sql3')"><span class="ls-num">03</span>WHERE e Filtros</div>
+      <div class="ls-item" onclick="showLesson('sql4')"><span class="ls-num">04</span>ORDER BY e LIMIT</div>
+      <div class="ls-item current"><span class="ls-num">05</span>Agregações</div>
+      <div class="ls-item" onclick="showLesson('sql6')"><span class="ls-num">06</span>GROUP BY</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: GROUP BY ═══════════════ -->
+<div class="page" id="page-sql6">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Básico › <span>Lição 6</span></div>
+    <div class="lesson-title">GROUP BY e HAVING</div>
+    <div class="lesson-meta"><span class="lm-badge lm-basic">Básico</span><span class="lm-time">⏱ ~25 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>📦 Agrupando dados</h3>
+        <p>O <code>GROUP BY</code> agrupa linhas com o mesmo valor em uma coluna e aplica funções de agregação a cada grupo. É o equivalente à tabela dinâmica do Excel.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Quantos parceiros por status?</span>
+<span class="kw">SELECT</span>
+  status,
+  <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="kw">AS</span> total
+<span class="kw">FROM</span> parceiros
+<span class="kw">GROUP BY</span> status;
+
+<span class="cm">-- Resultado:</span>
+<span class="cm">-- Em Andamento | 24</span>
+<span class="cm">-- Travado      |  8</span>
+<span class="cm">-- Concluído    | 10</span>
+
+<span class="cm">-- TPV total e média por gerente</span>
+<span class="kw">SELECT</span>
+  gerente,
+  <span class="fn">COUNT</span>(<span class="op">*</span>)         <span class="kw">AS</span> qtd_parceiros,
+  <span class="fn">SUM</span>(tpv)          <span class="kw">AS</span> tpv_total,
+  <span class="fn">AVG</span>(tpv)          <span class="kw">AS</span> tpv_medio,
+  <span class="fn">AVG</span>(tempo_ativacao) <span class="kw">AS</span> media_ativacao
+<span class="kw">FROM</span> parceiros
+<span class="kw">GROUP BY</span> gerente
+<span class="kw">ORDER BY</span> tpv_total <span class="kw">DESC</span>;</pre></div>
+        </div>
+      </div>
+      <div class="section-block">
+        <h3>🔎 HAVING — filtrando grupos</h3>
+        <p><code>HAVING</code> é como o <code>WHERE</code>, mas aplicado <strong>após</strong> o agrupamento. Use quando quiser filtrar por resultado de agregação.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Gerentes com mais de 5 parceiros</span>
+<span class="kw">SELECT</span>
+  gerente,
+  <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="kw">AS</span> total
+<span class="kw">FROM</span> parceiros
+<span class="kw">GROUP BY</span> gerente
+<span class="kw">HAVING</span> <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="op">></span> <span class="num">5</span>;
+
+<span class="cm">-- Etapas com mais de 3 parceiros travados</span>
+<span class="kw">SELECT</span>
+  etapa_atual,
+  <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="kw">AS</span> qtd_travados
+<span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> status <span class="op">=</span> <span class="str">'Travado'</span>    <span class="cm">-- WHERE antes do GROUP BY</span>
+<span class="kw">GROUP BY</span> etapa_atual
+<span class="kw">HAVING</span> <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="op">></span> <span class="num">3</span>        <span class="cm">-- HAVING depois do GROUP BY</span>
+<span class="kw">ORDER BY</span> qtd_travados <span class="kw">DESC</span>;</pre></div>
+        </div>
+        <div class="callout danger"><span class="callout-icon">🚨</span><div class="callout-text"><strong>Regra fundamental:</strong> toda coluna no SELECT que <em>não</em> é uma função de agregação (COUNT, SUM, etc.) <em>deve</em> estar no GROUP BY.</div></div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql6','quiz-sql-basico',true)">Ir para o Quiz →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">Nesta trilha</div>
+      <div class="ls-item" onclick="showLesson('sql1')"><span class="ls-num">01</span>O que é SQL?</div>
+      <div class="ls-item" onclick="showLesson('sql2')"><span class="ls-num">02</span>SELECT e FROM</div>
+      <div class="ls-item" onclick="showLesson('sql3')"><span class="ls-num">03</span>WHERE e Filtros</div>
+      <div class="ls-item" onclick="showLesson('sql4')"><span class="ls-num">04</span>ORDER BY e LIMIT</div>
+      <div class="ls-item" onclick="showLesson('sql5')"><span class="ls-num">05</span>Agregações</div>
+      <div class="ls-item current"><span class="ls-num">06</span>GROUP BY</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: JOINs ═══════════════ -->
+<div class="page" id="page-sql7">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Intermediário › <span>Lição 7</span></div>
+    <div class="lesson-title">JOINs — Cruzando Tabelas</div>
+    <div class="lesson-meta"><span class="lm-badge lm-inter">Intermediário</span><span class="lm-time">⏱ ~30 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🔗 Por que JOIN?</h3>
+        <p>Dados reais ficam em múltiplas tabelas. O JOIN une tabelas pelo valor de uma coluna em comum — como o PROCV do Excel, mas muito mais poderoso.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — INNER JOIN</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Tabelas: parceiros + transacoes</span>
+<span class="cm">-- Cruzar dados do parceiro com suas transações</span>
+
+<span class="kw">SELECT</span>
+  p.nome         <span class="kw">AS</span> parceiro,
+  p.gerente,
+  t.data_transacao,
+  t.valor
+<span class="kw">FROM</span> <span class="tb">parceiros</span> p
+<span class="kw">INNER JOIN</span> <span class="tb">transacoes</span> t
+  <span class="kw">ON</span> p.id_parceiro <span class="op">=</span> t.id_parceiro
+<span class="kw">ORDER BY</span> t.data_transacao <span class="kw">DESC</span>;</pre></div>
+        </div>
+      </div>
+      <div class="section-block">
+        <h3>📐 Tipos de JOIN</h3>
+        <table class="data-table">
+          <tr><th>Tipo</th><th>Retorna</th><th>Uso</th></tr>
+          <tr><td><strong>INNER JOIN</strong></td><td>Apenas linhas que existem nos dois lados</td><td>Mais comum</td></tr>
+          <tr><td><strong>LEFT JOIN</strong></td><td>Tudo da esquerda + correspondência da direita (ou NULL)</td><td>Quando quer todos os da tabela principal</td></tr>
+          <tr><td><strong>RIGHT JOIN</strong></td><td>Tudo da direita + correspondência da esquerda</td><td>Menos usado</td></tr>
+          <tr><td><strong>FULL OUTER JOIN</strong></td><td>Tudo dos dois lados</td><td>Identificar sem correspondência</td></tr>
+        </table>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — LEFT JOIN (caso real)</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Todos os parceiros, mesmo os que ainda não venderam</span>
+<span class="kw">SELECT</span>
+  p.nome,
+  p.status,
+  <span class="fn">COUNT</span>(t.id_transacao)  <span class="kw">AS</span> num_transacoes,
+  <span class="fn">COALESCE</span>(<span class="fn">SUM</span>(t.valor), <span class="num">0</span>) <span class="kw">AS</span> tpv_total
+<span class="kw">FROM</span> <span class="tb">parceiros</span> p
+<span class="kw">LEFT JOIN</span> <span class="tb">transacoes</span> t
+  <span class="kw">ON</span> p.id_parceiro <span class="op">=</span> t.id_parceiro
+<span class="kw">GROUP BY</span> p.nome, p.status
+<span class="kw">ORDER BY</span> tpv_total <span class="kw">DESC</span>;</pre></div>
+        </div>
+        <div class="callout tip"><span class="callout-icon">💡</span><div class="callout-text"><strong>COALESCE(valor, 0)</strong> substitui NULL por 0. Útil quando parceiros sem vendas retornam NULL no SUM.</div></div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql7','sql8')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">SQL Intermediário</div>
+      <div class="ls-item current"><span class="ls-num">07</span>JOINs</div>
+      <div class="ls-item" onclick="showLesson('sql8')"><span class="ls-num">08</span>Subqueries</div>
+      <div class="ls-item" onclick="showLesson('sql9')"><span class="ls-num">09</span>Window Functions</div>
+      <div class="ls-item" onclick="showLesson('sql10')"><span class="ls-num">10</span>CTEs (WITH)</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: SUBQUERIES ═══════════════ -->
+<div class="page" id="page-sql8">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Intermediário › <span>Lição 8</span></div>
+    <div class="lesson-title">Subqueries</div>
+    <div class="lesson-meta"><span class="lm-badge lm-inter">Intermediário</span><span class="lm-time">⏱ ~25 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🪆 Query dentro de query</h3>
+        <p>Uma <strong>subquery</strong> é uma query dentro de outra query. Útil quando você precisa usar o resultado de uma consulta como filtro ou coluna de outra.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Subquery no WHERE</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Parceiros com TPV acima da média</span>
+<span class="kw">SELECT</span> nome, tpv
+<span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> tpv <span class="op">></span> (
+  <span class="kw">SELECT</span> <span class="fn">AVG</span>(tpv)
+  <span class="kw">FROM</span> parceiros
+  <span class="kw">WHERE</span> tpv <span class="op">></span> <span class="num">0</span>
+)
+<span class="kw">ORDER BY</span> tpv <span class="kw">DESC</span>;</pre></div>
+        </div>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Subquery no FROM</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Resumo por gerente a partir de um subresultado</span>
+<span class="kw">SELECT</span>
+  gerente,
+  <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="kw">AS</span> parceiros_criticos
+<span class="kw">FROM</span> (
+  <span class="kw">SELECT</span> gerente, nome, dias_restantes
+  <span class="kw">FROM</span> parceiros
+  <span class="kw">WHERE</span> dias_restantes <span class="op">&lt;</span> <span class="num">15</span>
+    <span class="kw">AND</span> ja_vendeu <span class="op">=</span> <span class="str">'Não'</span>
+) sub
+<span class="kw">GROUP BY</span> gerente
+<span class="kw">ORDER BY</span> parceiros_criticos <span class="kw">DESC</span>;</pre></div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql8','sql9')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">SQL Intermediário</div>
+      <div class="ls-item" onclick="showLesson('sql7')"><span class="ls-num">07</span>JOINs</div>
+      <div class="ls-item current"><span class="ls-num">08</span>Subqueries</div>
+      <div class="ls-item" onclick="showLesson('sql9')"><span class="ls-num">09</span>Window Functions</div>
+      <div class="ls-item" onclick="showLesson('sql10')"><span class="ls-num">10</span>CTEs (WITH)</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: WINDOW FUNCTIONS ═══════════════ -->
+<div class="page" id="page-sql9">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Intermediário › <span>Lição 9</span></div>
+    <div class="lesson-title">Window Functions</div>
+    <div class="lesson-meta"><span class="lm-badge lm-inter">Intermediário</span><span class="lm-time">⏱ ~35 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🪟 O que são Window Functions?</h3>
+        <p>Window Functions calculam valores <strong>usando outras linhas</strong> como contexto, sem colapsar as linhas em grupos (diferente do GROUP BY). São essenciais para ranking, acumulados e comparações.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Ranking</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Ranking de parceiros por TPV dentro de cada gerente</span>
+<span class="kw">SELECT</span>
+  nome,
+  gerente,
+  tpv,
+  <span class="fn">RANK</span>() <span class="kw">OVER</span> (
+    <span class="kw">PARTITION BY</span> gerente
+    <span class="kw">ORDER BY</span> tpv <span class="kw">DESC</span>
+  ) <span class="kw">AS</span> ranking_no_gerente,
+  <span class="fn">RANK</span>() <span class="kw">OVER</span> (<span class="kw">ORDER BY</span> tpv <span class="kw">DESC</span>) <span class="kw">AS</span> ranking_geral
+<span class="kw">FROM</span> parceiros
+<span class="kw">WHERE</span> tpv <span class="op">></span> <span class="num">0</span>;</pre></div>
+        </div>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Acumulado e Lag</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- TPV acumulado ao longo do tempo</span>
+<span class="kw">SELECT</span>
+  semana,
+  tpv_semana,
+  <span class="fn">SUM</span>(tpv_semana) <span class="kw">OVER</span> (
+    <span class="kw">ORDER BY</span> semana
+    <span class="kw">ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</span>
+  ) <span class="kw">AS</span> tpv_acumulado,
+  <span class="fn">LAG</span>(tpv_semana, <span class="num">1</span>) <span class="kw">OVER</span> (<span class="kw">ORDER BY</span> semana)
+    <span class="kw">AS</span> tpv_semana_anterior
+<span class="kw">FROM</span> tpv_semanal;</pre></div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql9','sql10')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">SQL Intermediário</div>
+      <div class="ls-item" onclick="showLesson('sql7')"><span class="ls-num">07</span>JOINs</div>
+      <div class="ls-item" onclick="showLesson('sql8')"><span class="ls-num">08</span>Subqueries</div>
+      <div class="ls-item current"><span class="ls-num">09</span>Window Functions</div>
+      <div class="ls-item" onclick="showLesson('sql10')"><span class="ls-num">10</span>CTEs (WITH)</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ LIÇÃO: CTEs ═══════════════ -->
+<div class="page" id="page-sql10">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">SQL Intermediário › <span>Lição 10</span></div>
+    <div class="lesson-title">CTEs — Common Table Expressions</div>
+    <div class="lesson-meta"><span class="lm-badge lm-inter">Intermediário</span><span class="lm-time">⏱ ~25 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🏗️ O que é uma CTE?</h3>
+        <p>Uma CTE (<code>WITH</code>) cria uma "tabela temporária" nomeada que você pode usar na mesma query. Deixa o código muito mais legível que subqueries aninhadas.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — CTE básica</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Relatório completo de risco com CTEs</span>
+<span class="kw">WITH</span>
+
+<span class="cm">-- CTE 1: parceiros críticos</span>
+criticos <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> id_parceiro, nome, gerente, dias_restantes, dias_parado
+  <span class="kw">FROM</span> parceiros
+  <span class="kw">WHERE</span> dias_restantes <span class="op">&lt;</span> <span class="num">20</span>
+    <span class="kw">AND</span> ja_vendeu <span class="op">=</span> <span class="str">'Não'</span>
+),
+
+<span class="cm">-- CTE 2: total por gerente</span>
+por_gerente <span class="kw">AS</span> (
+  <span class="kw">SELECT</span>
+    gerente,
+    <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="kw">AS</span> qtd_criticos,
+    <span class="fn">MIN</span>(dias_restantes) <span class="kw">AS</span> menor_prazo
+  <span class="kw">FROM</span> criticos
+  <span class="kw">GROUP BY</span> gerente
+)
+
+<span class="cm">-- Query final usando as CTEs</span>
+<span class="kw">SELECT</span>
+  c.gerente,
+  c.nome,
+  c.dias_restantes,
+  pg.qtd_criticos <span class="kw">AS</span> total_criticos_do_gerente
+<span class="kw">FROM</span> criticos c
+<span class="kw">JOIN</span> por_gerente pg <span class="kw">ON</span> c.gerente <span class="op">=</span> pg.gerente
+<span class="kw">ORDER BY</span> c.dias_restantes <span class="kw">ASC</span>;</pre></div>
+        </div>
+        <div class="callout tip"><span class="callout-icon">💡</span><div class="callout-text">CTEs tornam queries complexas <strong>muito mais fáceis de entender e manter</strong>. No Databricks, são amplamente usadas em relatórios analíticos.</div></div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('sql10','quiz-sql-inter',true)">Ir para o Quiz →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">SQL Intermediário</div>
+      <div class="ls-item" onclick="showLesson('sql7')"><span class="ls-num">07</span>JOINs</div>
+      <div class="ls-item" onclick="showLesson('sql8')"><span class="ls-num">08</span>Subqueries</div>
+      <div class="ls-item" onclick="showLesson('sql9')"><span class="ls-num">09</span>Window Functions</div>
+      <div class="ls-item current"><span class="ls-num">10</span>CTEs (WITH)</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ DATABRICKS ═══════════════ -->
+<div class="page" id="page-db1">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">Databricks › <span>Lição 11</span></div>
+    <div class="lesson-title">O que é Databricks?</div>
+    <div class="lesson-meta"><span class="lm-badge lm-inter">Databricks</span><span class="lm-time">⏱ ~20 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🔥 Visão geral</h3>
+        <p>Databricks é uma plataforma unificada de dados e IA construída sobre o <strong>Apache Spark</strong>. Pense nela como um "Google Docs para dados" — colaborativo, na nuvem, e capaz de processar bilhões de linhas.</p>
+        <table class="data-table">
+          <tr><th>Componente</th><th>O que é</th><th>Analogia</th></tr>
+          <tr><td><strong>Workspace</strong></td><td>Ambiente de trabalho</td><td>Seu escritório na nuvem</td></tr>
+          <tr><td><strong>Notebook</strong></td><td>Documento com código + texto</td><td>Planilha + código juntos</td></tr>
+          <tr><td><strong>Cluster</strong></td><td>Servidores que rodam o código</td><td>Computador super-potente</td></tr>
+          <tr><td><strong>Delta Lake</strong></td><td>Formato de armazenamento de tabelas</td><td>Banco de dados na nuvem</td></tr>
+          <tr><td><strong>SQL Warehouse</strong></td><td>Motor para queries SQL</td><td>Seu servidor de banco</td></tr>
+          <tr><td><strong>Catalog</strong></td><td>Catálogo de tabelas e bases</td><td>Gerenciador de planilhas</td></tr>
+        </table>
+      </div>
+      <div class="section-block">
+        <h3>🗺️ Fluxo típico de trabalho</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">Fluxo</span></div>
+          <div class="code-body"><pre><span class="cm">Fonte de dados (API, DB, arquivos)</span>
+        ↓
+<span class="cm">Ingestão (Auto Loader / COPY INTO)</span>
+        ↓
+<span class="kw">Delta Lake</span> <span class="cm">(Bronze → Silver → Gold)</span>
+        ↓
+<span class="cm">SQL / Python no Notebook</span>
+        ↓
+<span class="cm">Relatórios / Dashboards / Alertas</span></pre></div>
+        </div>
+        <div class="callout info"><span class="callout-icon">🏆</span><div class="callout-text"><strong>Por que Databricks é tão usado?</strong> Ele processa petabytes de dados com a mesma sintaxe SQL que você já aprendeu. O que demora horas num Excel, roda em segundos no Databricks.</div></div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('db1','db2')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">Databricks</div>
+      <div class="ls-item current"><span class="ls-num">11</span>O que é Databricks?</div>
+      <div class="ls-item" onclick="showLesson('db2')"><span class="ls-num">12</span>Notebooks e Clusters</div>
+      <div class="ls-item" onclick="showLesson('db3')"><span class="ls-num">13</span>Delta Lake</div>
+      <div class="ls-item" onclick="showLesson('db4')"><span class="ls-num">14</span>SQL no Databricks</div>
+      <div class="ls-item" onclick="showLesson('db5')"><span class="ls-num">15</span>Relatórios</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="page" id="page-db2">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">Databricks › <span>Lição 12</span></div>
+    <div class="lesson-title">Notebooks e Clusters</div>
+    <div class="lesson-meta"><span class="lm-badge lm-inter">Databricks</span><span class="lm-time">⏱ ~25 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>📓 Notebooks</h3>
+        <p>Os Notebooks são o principal ambiente de trabalho no Databricks. Mistura código, resultados e texto em células.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">Célula SQL num Notebook</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- No topo da célula, define a linguagem:</span>
+<span class="op">%sql</span>
+
+<span class="kw">SELECT</span>
+  nome,
+  status,
+  <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="kw">OVER</span> (<span class="kw">PARTITION BY</span> status) <span class="kw">AS</span> total_por_status
+<span class="kw">FROM</span> parceiros
+<span class="kw">ORDER BY</span> nome;</pre></div>
+        </div>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">Células Python e SQL no mesmo Notebook</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm"># Célula Python</span>
+<span class="op">%python</span>
+df = spark.sql(<span class="str">"SELECT * FROM parceiros WHERE status = 'Travado'"</span>)
+display(df)
+
+<span class="cm">-- Célula SQL (próxima célula)</span>
+<span class="op">%sql</span>
+<span class="kw">SELECT</span> status, <span class="fn">COUNT</span>(<span class="op">*</span>) <span class="kw">FROM</span> parceiros <span class="kw">GROUP BY</span> status</pre></div>
+        </div>
+      </div>
+      <div class="section-block">
+        <h3>⚙️ Clusters</h3>
+        <p>O Cluster é o "motor" que executa seu código. Antes de rodar qualquer coisa, você precisa <strong>conectar ao cluster</strong>.</p>
+        <div class="callout warn"><span class="callout-icon">💰</span><div class="callout-text"><strong>Custo:</strong> Clusters custam por hora de uso. Sempre <strong>desligue o cluster</strong> quando terminar de trabalhar para não gerar custo desnecessário.</div></div>
+        <ul>
+          <li><strong>All-purpose cluster</strong> — para desenvolvimento e análise interativa</li>
+          <li><strong>Job cluster</strong> — criado automaticamente para rodar jobs agendados</li>
+          <li><strong>SQL Warehouse</strong> — cluster dedicado para queries SQL (mais econômico para BI)</li>
+        </ul>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('db2','db3')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">Databricks</div>
+      <div class="ls-item" onclick="showLesson('db1')"><span class="ls-num">11</span>O que é Databricks?</div>
+      <div class="ls-item current"><span class="ls-num">12</span>Notebooks e Clusters</div>
+      <div class="ls-item" onclick="showLesson('db3')"><span class="ls-num">13</span>Delta Lake</div>
+      <div class="ls-item" onclick="showLesson('db4')"><span class="ls-num">14</span>SQL no Databricks</div>
+      <div class="ls-item" onclick="showLesson('db5')"><span class="ls-num">15</span>Relatórios</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="page" id="page-db3">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">Databricks › <span>Lição 13</span></div>
+    <div class="lesson-title">Delta Lake e Tabelas</div>
+    <div class="lesson-meta"><span class="lm-badge lm-inter">Databricks</span><span class="lm-time">⏱ ~25 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🗃️ Delta Lake</h3>
+        <p>Delta Lake é o formato de armazenamento padrão do Databricks. É como um banco de dados na nuvem com superpoderes: permite atualizações, histórico de versões e transações seguras.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Criando tabelas Delta</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Criar tabela Delta</span>
+<span class="kw">CREATE TABLE</span> <span class="tb">parceiros</span> (
+  id_parceiro   <span class="kw">INT</span>,
+  nome          <span class="kw">STRING</span>,
+  cnpj          <span class="kw">STRING</span>,
+  gerente       <span class="kw">STRING</span>,
+  status        <span class="kw">STRING</span>,
+  tpv           <span class="kw">DOUBLE</span>,
+  data_inicio   <span class="kw">DATE</span>
+)
+<span class="kw">USING DELTA</span>;
+
+<span class="cm">-- Inserir dados</span>
+<span class="kw">INSERT INTO</span> <span class="tb">parceiros</span> <span class="kw">VALUES</span>
+  (<span class="num">1</span>, <span class="str">'Tech Soluções'</span>, <span class="str">'12.345.678/0001-90'</span>, <span class="str">'Ana R.'</span>, <span class="str">'Em Andamento'</span>, <span class="num">890000</span>, <span class="str">'2025-02-15'</span>);
+
+<span class="cm">-- Ver histórico de versões (exclusivo Delta!)</span>
+<span class="kw">DESCRIBE HISTORY</span> <span class="tb">parceiros</span>;
+
+<span class="cm">-- Voltar para versão anterior (time travel)</span>
+<span class="kw">SELECT</span> <span class="op">*</span> <span class="kw">FROM</span> <span class="tb">parceiros</span> <span class="kw">VERSION AS OF</span> <span class="num">1</span>;</pre></div>
+        </div>
+      </div>
+      <div class="section-block">
+        <h3>🥉🥈🥇 Arquitetura Medalha</h3>
+        <ul>
+          <li><strong>Bronze</strong> — dados brutos como chegam da fonte (sem transformação)</li>
+          <li><strong>Silver</strong> — dados limpos, deduplicados, tipados</li>
+          <li><strong>Gold</strong> — tabelas analíticas, agregadas, prontas para BI e relatórios</li>
+        </ul>
+        <div class="callout info"><span class="callout-icon">🎯</span><div class="callout-text">Sua tabela de onboarding ficaria na camada <strong>Gold</strong> — dados tratados, com campos calculados, prontos para gerar KPIs e relatórios.</div></div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('db3','db4')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">Databricks</div>
+      <div class="ls-item" onclick="showLesson('db1')"><span class="ls-num">11</span>O que é Databricks?</div>
+      <div class="ls-item" onclick="showLesson('db2')"><span class="ls-num">12</span>Notebooks e Clusters</div>
+      <div class="ls-item current"><span class="ls-num">13</span>Delta Lake</div>
+      <div class="ls-item" onclick="showLesson('db4')"><span class="ls-num">14</span>SQL no Databricks</div>
+      <div class="ls-item" onclick="showLesson('db5')"><span class="ls-num">15</span>Relatórios</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="page" id="page-db4">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">Databricks › <span>Lição 14</span></div>
+    <div class="lesson-title">SQL no Databricks</div>
+    <div class="lesson-meta"><span class="lm-badge lm-inter">Databricks</span><span class="lm-time">⏱ ~30 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>🔎 Databricks SQL Editor</h3>
+        <p>O Databricks tem um <strong>SQL Editor</strong> dedicado (menu esquerdo → SQL Editor). É como um DBeaver ou pgAdmin, mas na nuvem e conectado direto ao seu Delta Lake.</p>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Navegando no Catalog</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Ver todos os databases/schemas</span>
+<span class="kw">SHOW DATABASES</span>;
+
+<span class="cm">-- Usar um database específico</span>
+<span class="kw">USE</span> onboarding_db;
+
+<span class="cm">-- Ver todas as tabelas</span>
+<span class="kw">SHOW TABLES</span>;
+
+<span class="cm">-- Ver estrutura de uma tabela</span>
+<span class="kw">DESCRIBE TABLE</span> <span class="tb">parceiros</span>;
+
+<span class="cm">-- Query completa de KPIs de onboarding</span>
+<span class="kw">SELECT</span>
+  <span class="fn">COUNT</span>(<span class="op">*</span>)                                         <span class="kw">AS</span> total,
+  <span class="fn">COUNTIF</span>(status <span class="op">=</span> <span class="str">'Travado'</span>)                     <span class="kw">AS</span> travados,
+  <span class="fn">COUNTIF</span>(ja_vendeu <span class="op">=</span> <span class="str">'Sim'</span>)                      <span class="kw">AS</span> ativados,
+  <span class="fn">ROUND</span>(<span class="fn">AVG</span>(<span class="kw">CASE WHEN</span> ja_vendeu<span class="op">=</span><span class="str">'Sim'</span>
+    <span class="kw">THEN</span> tempo_ativacao <span class="kw">END</span>), <span class="num">1</span>)                   <span class="kw">AS</span> media_ativacao,
+  <span class="fn">SUM</span>(tpv)                                          <span class="kw">AS</span> tpv_total
+<span class="kw">FROM</span> onboarding_db.parceiros;</pre></div>
+        </div>
+      </div>
+      <div class="section-block">
+        <h3>⚡ Funções Spark SQL extras</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Funções úteis no Databricks</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Datas</span>
+<span class="kw">SELECT</span>
+  nome,
+  data_inicio,
+  <span class="fn">DATEDIFF</span>(<span class="fn">CURRENT_DATE</span>(), data_inicio)  <span class="kw">AS</span> dias_passados,
+  <span class="fn">DATE_ADD</span>(data_inicio, <span class="num">90</span>)               <span class="kw">AS</span> prazo_90_dias,
+  <span class="fn">DATE_FORMAT</span>(data_inicio, <span class="str">'dd/MM/yyyy'</span>)  <span class="kw">AS</span> data_br
+<span class="kw">FROM</span> parceiros;
+
+<span class="cm">-- CASE WHEN (if-else em SQL)</span>
+<span class="kw">SELECT</span>
+  nome,
+  dias_parado,
+  <span class="kw">CASE</span>
+    <span class="kw">WHEN</span> dias_parado <span class="op">>=</span> <span class="num">7</span> <span class="kw">THEN</span> <span class="str">'🔴 Crítico'</span>
+    <span class="kw">WHEN</span> dias_parado <span class="op">>=</span> <span class="num">3</span> <span class="kw">THEN</span> <span class="str">'🟡 Alerta'</span>
+    <span class="kw">ELSE</span>                       <span class="str">'🟢 OK'</span>
+  <span class="kw">END</span> <span class="kw">AS</span> nivel_risco
+<span class="kw">FROM</span> parceiros;</pre></div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('db4','db5')">Próxima lição →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">Databricks</div>
+      <div class="ls-item" onclick="showLesson('db1')"><span class="ls-num">11</span>O que é Databricks?</div>
+      <div class="ls-item" onclick="showLesson('db2')"><span class="ls-num">12</span>Notebooks e Clusters</div>
+      <div class="ls-item" onclick="showLesson('db3')"><span class="ls-num">13</span>Delta Lake</div>
+      <div class="ls-item current"><span class="ls-num">14</span>SQL no Databricks</div>
+      <div class="ls-item" onclick="showLesson('db5')"><span class="ls-num">15</span>Relatórios</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="page" id="page-db5">
+  <div class="lesson-header">
+    <div class="lesson-breadcrumb">Databricks › <span>Lição 15</span></div>
+    <div class="lesson-title">Relatórios e Dashboards no Databricks</div>
+    <div class="lesson-meta"><span class="lm-badge lm-inter">Databricks</span><span class="lm-time">⏱ ~30 min</span></div>
+  </div>
+  <div class="lesson-body">
+    <div class="lesson-content">
+      <div class="section-block">
+        <h3>📊 Dashboards nativos</h3>
+        <p>O Databricks tem um módulo de Dashboards (menu → Dashboards) onde você cria visualizações direto das suas queries SQL. Zero código extra.</p>
+        <ul>
+          <li><strong>Passo 1:</strong> No SQL Editor, escreva sua query</li>
+          <li><strong>Passo 2:</strong> Clique em "Save" e depois "Add to Dashboard"</li>
+          <li><strong>Passo 3:</strong> Escolha o tipo de gráfico (barra, linha, pizza, contador)</li>
+          <li><strong>Passo 4:</strong> Configure eixos e métricas</li>
+          <li><strong>Passo 5:</strong> Adicione parâmetros para filtros interativos</li>
+        </ul>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Query para Dashboard de KPIs</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- Esta query vira um "Contador" no dashboard</span>
+<span class="kw">SELECT</span>
+  <span class="fn">COUNT</span>(<span class="op">*</span>)          <span class="kw">AS</span> <span class="str">"Total Parceiros"</span>,
+  <span class="fn">COUNTIF</span>(status<span class="op">=</span><span class="str">'Travado'</span>) <span class="kw">AS</span> <span class="str">"Travados"</span>,
+  <span class="fn">ROUND</span>(<span class="fn">COUNTIF</span>(ja_vendeu<span class="op">=</span><span class="str">'Sim'</span>) <span class="op">*</span> <span class="num">100.0</span> <span class="op">/</span> <span class="fn">COUNT</span>(<span class="op">*</span>), <span class="num">1</span>)
+    <span class="kw">AS</span> <span class="str">"% Ativados"</span>
+<span class="kw">FROM</span> parceiros;
+
+<span class="cm">-- Esta query vira um gráfico de barras</span>
+<span class="kw">SELECT</span>
+  gerente          <span class="kw">AS</span> <span class="str">"Gerente"</span>,
+  <span class="fn">COUNT</span>(<span class="op">*</span>)         <span class="kw">AS</span> <span class="str">"Parceiros"</span>,
+  <span class="fn">SUM</span>(tpv)         <span class="kw">AS</span> <span class="str">"TPV Total"</span>
+<span class="kw">FROM</span> parceiros
+<span class="kw">GROUP BY</span> gerente;</pre></div>
+        </div>
+      </div>
+      <div class="section-block">
+        <h3>📤 Exportando dados</h3>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">SQL — Exportar para CSV</span><button class="code-copy" onclick="copyCode(this)">copiar</button></div>
+          <div class="code-body"><pre><span class="cm">-- No SQL Editor: botão "Download" após rodar a query</span>
+<span class="cm">-- Ou via código em um Notebook:</span>
+<span class="op">%python</span>
+df = spark.sql(<span class="str">"""
+  SELECT nome, gerente, status, tpv
+  FROM parceiros
+  ORDER BY tpv DESC
+"""</span>)
+
+<span class="cm"># Salvar como CSV no storage</span>
+df.coalesce(<span class="num">1</span>).write.mode(<span class="str">"overwrite"</span>).csv(
+  <span class="str">"/mnt/reports/parceiros_export"</span>,
+  header=<span class="kw">True</span>
+)</pre></div>
+        </div>
+        <div class="callout tip"><span class="callout-icon">💡</span><div class="callout-text">No SQL Editor do Databricks, após rodar qualquer query, basta clicar em <strong>"Download"</strong> para exportar o resultado como CSV ou Excel — sem precisar de código.</div></div>
+      </div>
+      <button class="btn-primary" onclick="completeLesson('db5','quiz-databricks',true)">Ir para o Quiz Final →</button>
+    </div>
+    <div class="lesson-sidebar"><div class="ls-card"><div class="ls-title">Databricks</div>
+      <div class="ls-item" onclick="showLesson('db1')"><span class="ls-num">11</span>O que é Databricks?</div>
+      <div class="ls-item" onclick="showLesson('db2')"><span class="ls-num">12</span>Notebooks e Clusters</div>
+      <div class="ls-item" onclick="showLesson('db3')"><span class="ls-num">13</span>Delta Lake</div>
+      <div class="ls-item" onclick="showLesson('db4')"><span class="ls-num">14</span>SQL no Databricks</div>
+      <div class="ls-item current"><span class="ls-num">15</span>Relatórios</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ QUIZ SQL BÁSICO ═══════════════ -->
+<div class="page" id="page-quiz-sql-basico">
+  <div id="quiz-sql-basico-container"></div>
+</div>
+
+<!-- ═══════════════ QUIZ SQL INTER ═══════════════ -->
+<div class="page" id="page-quiz-sql-inter">
+  <div id="quiz-sql-inter-container"></div>
+</div>
+
+<!-- ═══════════════ QUIZ DATABRICKS ═══════════════ -->
+<div class="page" id="page-quiz-databricks">
+  <div id="quiz-databricks-container"></div>
+</div>
+
+</div><!-- /content -->
+
+<script>
+// ══════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════
+let xp = parseInt(localStorage.getItem('dm_xp')||'0');
+let done = JSON.parse(localStorage.getItem('dm_done')||'[]');
+let quizAnswers = {};
+
+function saveState(){ localStorage.setItem('dm_xp',xp); localStorage.setItem('dm_done',JSON.stringify(done)); }
+
+// ══════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const page = document.getElementById('page-'+id);
+  if(page){ page.classList.add('active'); page.scrollIntoView({behavior:'smooth',block:'start'}); }
+  updateXPBar(); updateProgress();
+}
+
+function showLesson(id){
+  showPage(id);
+  if(!done.includes(id)){ earnBadge('b1'); }
+}
+
+function showQuiz(id){
+  buildQuiz(id);
+  showPage(id);
+}
+
+function completeLesson(id, next, isQuiz){
+  if(!done.includes(id)){
+    done.push(id);
+    xp += 50;
+    saveState();
+    document.getElementById('done-'+id).style.display='';
+    updateXPBar(); updateProgress();
+    showLevelUp('+50 XP — Lição concluída!');
+  }
+  if(isQuiz) showQuiz(next);
+  else showLesson(next);
+}
+
+function updateXPBar(){
+  document.getElementById('xp-display').textContent = xp + ' XP';
+  const pct = Math.min((xp % 500)/500*100,100);
+  document.getElementById('xp-bar').style.width = pct+'%';
+  document.getElementById('lessons-done').textContent = done.filter(d=>!d.startsWith('quiz')).length;
+  // Update done marks
+  done.forEach(id=>{
+    const el = document.getElementById('done-'+id);
+    if(el) el.style.display='';
+  });
+}
+
+function updateProgress(){
+  const sqlLessons = ['sql1','sql2','sql3','sql4','sql5','sql6','sql7','sql8','sql9','sql10'];
+  const dbLessons = ['db1','db2','db3','db4','db5'];
+  const sqlDone = done.filter(d=>sqlLessons.includes(d)).length;
+  const dbDone = done.filter(d=>dbLessons.includes(d)).length;
+  const sqlPct = Math.round(sqlDone/sqlLessons.length*100);
+  const dbPct = Math.round(dbDone/dbLessons.length*100);
+  const progSql = document.getElementById('prog-sql');
+  const progDb = document.getElementById('prog-db');
+  if(progSql){ progSql.textContent=sqlPct+'%'; document.getElementById('bar-sql').style.width=sqlPct+'%'; }
+  if(progDb){ progDb.textContent=dbPct+'%'; document.getElementById('bar-db').style.width=dbPct+'%'; }
+}
+
+function showLevelUp(msg){
+  const el = document.createElement('div');
+  el.textContent = msg;
+  Object.assign(el.style,{
+    position:'fixed',bottom:'24px',right:'24px',
+    background:'linear-gradient(135deg,#4f8aff,#6bcb77)',
+    color:'#fff',padding:'12px 20px',borderRadius:'10px',
+    fontFamily:'var(--fm)',fontSize:'13px',fontWeight:'500',
+    zIndex:'9999',animation:'fadeIn .3s ease',
+    boxShadow:'0 8px 24px #4f8aff40'
+  });
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),3000);
+}
+
+function earnBadge(id){
+  const el = document.getElementById(id);
+  if(el && !el.classList.contains('earned')){ el.classList.add('earned'); }
+}
+
+// ══════════════════════════════════════════════════════
+// QUIZ ENGINE
+// ══════════════════════════════════════════════════════
+const QUIZZES = {
+  'quiz-sql-basico': {
+    title: 'Quiz — SQL Básico',
+    sub: '8 perguntas para testar o que você aprendeu',
+    xp: 150,
+    questions: [
+      { q:'Qual comando SQL é usado para buscar dados de uma tabela?',
+        opts:['INSERT','SELECT','UPDATE','DELETE'], ans:1,
+        explain:'SELECT é o comando de consulta de dados. INSERT adiciona, UPDATE modifica, DELETE remove.' },
+      { q:'Como você selecionaria TODAS as colunas de uma tabela chamada "parceiros"?',
+        code:'SELECT ___ FROM parceiros;',
+        opts:['SELECT ALL FROM parceiros','SELECT * FROM parceiros','SELECT COLUMNS FROM parceiros','GET * FROM parceiros'], ans:1,
+        explain:'O asterisco (*) é o curinga para selecionar todas as colunas.' },
+      { q:'Qual cláusula você usa para filtrar linhas em uma query SQL?',
+        opts:['FILTER','HAVING','WHERE','LIMIT'], ans:2,
+        explain:'WHERE filtra linhas antes do agrupamento. HAVING filtra após o GROUP BY.' },
+      { q:'Qual operador SQL verifica se um valor está dentro de uma lista?',
+        code:"status ___ ('Travado', 'Em Andamento')",
+        opts:['BETWEEN','IN','LIKE','EXISTS'], ans:1,
+        explain:"IN verifica se o valor está na lista. Muito mais limpo que usar OR repetidos." },
+      { q:'Como você ordena resultados do maior para o menor TPV?',
+        opts:['ORDER BY tpv ASC','SORT tpv DESC','ORDER BY tpv DESC','ORDER BY tpv BIGGEST'], ans:2,
+        explain:'DESC = decrescente (maior primeiro). ASC = crescente (menor primeiro, que é o padrão).' },
+      { q:'Qual função conta o número de linhas em uma tabela?',
+        opts:['SUM(*)','COUNT(*)','TOTAL(*)','ROWS(*)'], ans:1,
+        explain:'COUNT(*) conta todas as linhas. COUNT(coluna) conta linhas onde a coluna não é NULL.' },
+      { q:'O que faz o GROUP BY?',
+        opts:['Ordena os resultados','Filtra linhas duplicadas','Agrupa linhas com o mesmo valor para usar funções de agregação','Limita o número de resultados'], ans:2,
+        explain:'GROUP BY agrupa linhas com o mesmo valor, permitindo aplicar COUNT, SUM, AVG etc. a cada grupo.' },
+      { q:'Qual é a diferença entre WHERE e HAVING?',
+        opts:['Não há diferença','WHERE filtra antes do GROUP BY, HAVING filtra depois','HAVING é mais rápido que WHERE','WHERE só funciona com texto, HAVING com números'], ans:1,
+        explain:'WHERE filtra linhas individuais (antes do agrupamento). HAVING filtra grupos (após o GROUP BY).' },
+    ]
+  },
+  'quiz-sql-inter': {
+    title: 'Quiz — SQL Intermediário',
+    sub: '6 perguntas sobre JOINs, Subqueries, Window Functions e CTEs',
+    xp: 200,
+    questions: [
+      { q:'Qual tipo de JOIN retorna apenas as linhas que têm correspondência nos DOIS lados?',
+        opts:['LEFT JOIN','RIGHT JOIN','INNER JOIN','FULL OUTER JOIN'], ans:2,
+        explain:'INNER JOIN retorna somente as linhas com correspondência nos dois lados. LEFT JOIN preserva todos os da tabela esquerda.' },
+      { q:'Você quer ver todos os parceiros, mesmo os que não têm transações registradas. Qual JOIN usar?',
+        opts:['INNER JOIN','LEFT JOIN','RIGHT JOIN','CROSS JOIN'], ans:1,
+        explain:'LEFT JOIN preserva todas as linhas da tabela da esquerda (parceiros), mesmo que não haja correspondência na direita (transações).' },
+      { q:'O que é uma subquery?',
+        opts:['Um tipo especial de JOIN','Uma query dentro de outra query','Um alias para uma tabela','Uma função de agregação especial'], ans:1,
+        explain:'Subquery é uma query aninhada dentro de outra. Pode aparecer no SELECT, FROM, WHERE ou HAVING.' },
+      { q:'Qual é a sintaxe correta para criar uma CTE chamada "criticos"?',
+        opts:['CREATE TEMP criticos AS (SELECT...)','WITH criticos AS (SELECT...)','DEFINE criticos = (SELECT...)','SET criticos = SELECT...'], ans:1,
+        explain:'CTEs usam a sintaxe WITH nome AS (query). Podem ser encadeadas separando com vírgula.' },
+      { q:'Qual Window Function você usaria para rankear parceiros por TPV dentro de cada gerente?',
+        code:'___ OVER (PARTITION BY gerente ORDER BY tpv DESC)',
+        opts:['COUNT()','SUM()','RANK()','GROUP()'], ans:2,
+        explain:'RANK() numera as linhas dentro de cada partição. PARTITION BY define o grupo, ORDER BY define o critério.' },
+      { q:'O que o LAG() faz numa Window Function?',
+        opts:['Retorna o próximo valor','Retorna o valor da linha anterior','Calcula a diferença entre linhas','Retorna o maior valor do grupo'], ans:1,
+        explain:'LAG(coluna, n) retorna o valor de n linhas anteriores. LEAD() retorna n linhas à frente.' },
+    ]
+  },
+  'quiz-databricks': {
+    title: 'Quiz — Databricks',
+    sub: '7 perguntas sobre Databricks, Delta Lake e SQL em escala',
+    xp: 200,
+    questions: [
+      { q:'O que é o Apache Spark no contexto do Databricks?',
+        opts:['Um banco de dados relacional','O motor de processamento distribuído de dados','Um tipo de notebook','Uma ferramenta de visualização'], ans:1,
+        explain:'Apache Spark é o motor de processamento que roda por baixo do Databricks, permitindo processar petabytes em paralelo.' },
+      { q:'Qual é o comando mágico para rodar SQL em uma célula de Notebook Databricks?',
+        opts:['#sql','//sql','%sql','$sql'], ans:2,
+        explain:'%sql no início de uma célula indica que o conteúdo é SQL. %python para Python, %scala para Scala.' },
+      { q:'Na arquitetura Medalha do Delta Lake, qual camada contém os dados prontos para relatórios?',
+        opts:['Bronze','Silver','Gold','Platinum'], ans:2,
+        explain:'Gold é a camada de tabelas analíticas, agregadas e limpas, prontas para BI e dashboards.' },
+      { q:'Como você visualiza o histórico de versões de uma tabela Delta?',
+        opts:['SHOW HISTORY tabela','SELECT VERSIONS FROM tabela','DESCRIBE HISTORY tabela','LIST CHANGES tabela'], ans:2,
+        explain:'DESCRIBE HISTORY tabela lista todas as versões com data, operação e usuário.' },
+      { q:'Qual é a forma mais simples de exportar o resultado de uma query para CSV no Databricks SQL Editor?',
+        opts:['Copiar e colar no Excel','Usar o botão "Download" no SQL Editor','Escrever um job de exportação','Não é possível exportar'], ans:1,
+        explain:'O SQL Editor do Databricks tem um botão nativo de Download que exporta qualquer resultado para CSV ou Excel.' },
+      { q:'Qual função Spark SQL calcula a diferença em dias entre duas datas?',
+        opts:['DATE_DIFF()','DAYS_BETWEEN()','DATEDIFF()','DATE_SUBTRACT()'], ans:2,
+        explain:'DATEDIFF(data_fim, data_inicio) retorna o número de dias entre as duas datas.' },
+      { q:'O que é um SQL Warehouse no Databricks?',
+        opts:['Um local de armazenamento de arquivos','Um cluster dedicado para executar queries SQL de forma econômica','Um tipo de tabela Delta','Um notebook especializado em SQL'], ans:1,
+        explain:'SQL Warehouse é um compute dedicado para SQL, mais econômico para cargas de BI do que clusters all-purpose.' },
+    ]
+  }
+};
+
+let currentQuiz = null;
+let currentQ = 0;
+let score = 0;
+let selectedOpt = null;
+let confirmed = false;
+
+function buildQuiz(quizId){
+  const quiz = QUIZZES[quizId];
+  if(!quiz) return;
+  currentQuiz = quizId;
+  currentQ = 0; score = 0; selectedOpt = null; confirmed = false;
+  quizAnswers = {};
+
+  const container = document.getElementById(quizId+'-container');
+  container.innerHTML = `
+    <div class="quiz-wrap">
+      <div class="quiz-header">
+        <div class="quiz-title">${quiz.title}</div>
+        <div class="quiz-sub">${quiz.sub} · +${quiz.xp} XP ao completar</div>
+        <div class="quiz-progress" id="qprog-${quizId}">
+          ${quiz.questions.map((_,i)=>`<div class="qp-dot" id="qdot-${quizId}-${i}"></div>`).join('')}
+        </div>
+      </div>
+      <div id="qbody-${quizId}"></div>
+      <div class="quiz-result" id="qresult-${quizId}"></div>
+    </div>
+  `;
+  renderQuestion(quizId, 0);
+}
+
+function renderQuestion(quizId, idx){
+  const quiz = QUIZZES[quizId];
+  const q = quiz.questions[idx];
+  document.querySelectorAll(`#qdot-${quizId}-${i}`).forEach(()=>{});
+  for(let i=0;i<quiz.questions.length;i++){
+    const dot = document.getElementById(`qdot-${quizId}-${i}`);
+    if(!dot) continue;
+    dot.className = 'qp-dot' + (i<idx?' done':i===idx?' current':'');
+  }
+
+  const body = document.getElementById(`qbody-${quizId}`);
+  const letters = ['A','B','C','D'];
+  body.innerHTML = `
+    <div class="question-block active">
+      <div class="q-num">Pergunta ${idx+1} de ${quiz.questions.length}</div>
+      <div class="q-text">${q.q}</div>
+      ${q.code?`<div class="q-code"><div class="code-block"><div class="code-header"><span class="code-lang">SQL</span></div><div class="code-body"><pre>${q.code}</pre></div></div></div>`:''}
+      <div class="options" id="opts-${quizId}">
+        ${q.opts.map((o,i)=>`
+          <div class="option" id="opt-${quizId}-${i}" onclick="selectOpt('${quizId}',${i})">
+            <div class="opt-letter">${letters[i]}</div>
+            <div class="opt-text">${o}</div>
+          </div>`).join('')}
+      </div>
+      <div class="q-feedback" id="fb-${quizId}"></div>
+      <div class="quiz-nav">
+        <span style="font-family:var(--fm);font-size:11px;color:var(--t2)">${idx+1}/${quiz.questions.length}</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn-quiz btn-confirm" id="btn-confirm-${quizId}" onclick="confirmAnswer('${quizId}',${idx})" disabled>Confirmar</button>
+          <button class="btn-quiz btn-next" id="btn-next-${quizId}" onclick="nextQuestion('${quizId}',${idx})" style="display:none">
+            ${idx===quiz.questions.length-1?'Ver Resultado ▶':'Próxima →'}
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+  selectedOpt = null; confirmed = false;
+}
+
+function selectOpt(quizId, optIdx){
+  if(confirmed) return;
+  selectedOpt = optIdx;
+  document.querySelectorAll(`#opts-${quizId} .option`).forEach((el,i)=>{
+    el.className = 'option' + (i===optIdx?' selected':'');
+  });
+  document.getElementById(`btn-confirm-${quizId}`).disabled = false;
+}
+
+function confirmAnswer(quizId, qIdx){
+  if(selectedOpt===null||confirmed) return;
+  confirmed = true;
+  const quiz = QUIZZES[quizId];
+  const q = quiz.questions[qIdx];
+  const correct = selectedOpt === q.ans;
+  if(correct) score++;
+  quizAnswers[qIdx] = {selected:selectedOpt, correct};
+
+  document.querySelectorAll(`#opts-${quizId} .option`).forEach((el,i)=>{
+    if(i===q.ans) el.className='option correct';
+    else if(i===selectedOpt&&!correct) el.className='option wrong';
+  });
+
+  const fb = document.getElementById(`fb-${quizId}`);
+  fb.className = 'q-feedback show '+(correct?'ok':'bad');
+  fb.innerHTML = `<span>${correct?'✅':'❌'}</span><div>${correct?'<strong>Correto!</strong>':
+    '<strong>Não foi dessa vez.</strong>'} <div class="fb-detail">${q.explain}</div></div>`;
+
+  document.getElementById(`btn-confirm-${quizId}`).style.display='none';
+  document.getElementById(`btn-next-${quizId}`).style.display='';
+}
+
+function nextQuestion(quizId, qIdx){
+  const quiz = QUIZZES[quizId];
+  if(qIdx < quiz.questions.length-1){
+    renderQuestion(quizId, qIdx+1);
+  } else {
+    showResult(quizId);
+  }
+}
+
+function showResult(quizId){
+  const quiz = QUIZZES[quizId];
+  const pct = Math.round(score/quiz.questions.length*100);
+  const passed = pct >= 60;
+  document.getElementById(`qbody-${quizId}`).style.display='none';
+
+  if(!done.includes(quizId)){
+    done.push(quizId);
+    xp += quiz.xp;
+    saveState();
+    document.getElementById('done-'+quizId).style.display='';
+    if(quizId==='quiz-sql-basico') earnBadge('b2');
+    if(quizId==='quiz-databricks') earnBadge('b4');
+    if(done.length >= 10) earnBadge('b3');
+    updateXPBar();
+  }
+
+  const result = document.getElementById(`qresult-${quizId}`);
+  result.style.display='block';
+  result.innerHTML = `
+    <div class="result-emoji">${pct>=80?'🏆':pct>=60?'🎯':'📚'}</div>
+    <div class="result-title">${pct>=80?'Excelente!':pct>=60?'Bom trabalho!':'Continue praticando!'}</div>
+    <div class="result-sub">${pct>=60?'Você passou no quiz!':'Revise as lições e tente novamente.'}</div>
+    <div class="result-score"><span class="rs-num">${score}</span><span class="rs-sep">/</span><span class="rs-tot">${quiz.questions.length}</span></div>
+    <div class="result-xp">+${quiz.xp} XP ganhos</div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn-primary" onclick="buildQuiz('${quizId}');document.getElementById('qbody-${quizId}').style.display=''">↺ Refazer</button>
+      <button class="btn-secondary" onclick="showPage('home')">🏠 Início</button>
+    </div>
+  `;
+}
+
+function copyCode(btn){
+  const pre = btn.closest('.code-block').querySelector('pre');
+  navigator.clipboard.writeText(pre.innerText).then(()=>{
+    btn.textContent='copiado!'; setTimeout(()=>btn.textContent='copiar',2000);
+  });
+}
+
+// Init
+updateXPBar();
+updateProgress();
+</script>
+</body>
+</html>
